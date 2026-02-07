@@ -25,8 +25,8 @@
 #endif
 
 #ifndef HAL_NAVEKF2_AVAILABLE
-// EKF2 slated compiled out by default in 4.5, slated to be removed.
-#define HAL_NAVEKF2_AVAILABLE 0
+// EKF2 compiled out on most boards in 4.5
+#define HAL_NAVEKF2_AVAILABLE AP_AHRS_BACKEND_DEFAULT_ENABLED && (HAL_PROGRAM_SIZE_LIMIT_KB > 2048)
 #endif
 
 #ifndef HAL_NAVEKF3_AVAILABLE
