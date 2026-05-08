@@ -324,6 +324,28 @@ bool AP_Camera::call_for_mavlink_camera_id(uint8_t mav_cam_id, std::function<boo
 }
 
 
+MAV_RESULT AP_Camera::handle_command_DO_SET_CAM_TRIGG_DIST(const mavlink_command_int_t &packet)
+{
+    const bool trigger = is_equal(packet.param3, 1.0f);
+    const auto dist_m = packet.param1;
+    auto set_trigg_dist = [
+        // capture variables from current scope
+        trigger,
+        dist_m
+        ](AP_Camera_Backend &backend) {  // backend is passed in
+        backend.set_trigger_distance(dist_m);
+        if (trigger) {
+            backend.take_picture();
+        }
+        return true;
+    };
+    // param4 specifies which camera/s to activate the function for
+    if (call_for_mavlink_camera_id(packet.param4, set_trigg_dist)) {
+        return MAV_RESULT_ACCEPTED;
+    }
+    return MAV_RESULT_FAILED;
+}
+
 // handle command_long mavlink messages
 MAV_RESULT AP_Camera::handle_command(const mavlink_command_int_t &packet)
 {
@@ -335,24 +357,7 @@ MAV_RESULT AP_Camera::handle_command(const mavlink_command_int_t &packet)
         control(packet.param1, packet.param2, packet.param3, packet.param4, packet.x, packet.y);
         return MAV_RESULT_ACCEPTED;
     case MAV_CMD_DO_SET_CAM_TRIGG_DIST: {
-        const bool trigger = is_equal(packet.param3, 1.0f);
-        const auto dist_m = packet.param1;
-        auto set_trigg_dist = [
-            // capture variables from current scope
-            trigger,
-            dist_m
-        ](AP_Camera_Backend &backend) {  // backend is passed in
-            backend.set_trigger_distance(dist_m);
-            if (trigger) {
-                backend.take_picture();
-            }
-            return true;
-        };
-        // param4 specifies which camera/s to activate the function for
-        if (call_for_mavlink_camera_id(packet.param4, set_trigg_dist)) {
-            return MAV_RESULT_ACCEPTED;
-        }
-        return MAV_RESULT_FAILED;
+        return handle_command_DO_SET_CAM_TRIGG_DIST(packet);
     }
     case MAV_CMD_SET_CAMERA_ZOOM:
         if (is_equal(packet.param1, (float)ZOOM_TYPE_CONTINUOUS) &&

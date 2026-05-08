@@ -288,6 +288,11 @@ private:
     void send_camera_thermal_range(mavlink_channel_t chan);
 #endif
 
+# if HAL_GCS_ENABLED
+    // handle MAVLink command from GCS to control the camera
+    MAV_RESULT handle_command_DO_SET_CAM_TRIGG_DIST(const mavlink_command_int_t &packet);
+#endif  // HAL_GCS_ENABLED
+
     HAL_Semaphore _rsem;                // semaphore for multi-thread access
     AP_Camera_Backend *primary;         // primary camera backed
     bool _is_in_auto_mode;              // true if in AUTO mode
