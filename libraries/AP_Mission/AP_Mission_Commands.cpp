@@ -6,6 +6,7 @@
 
 #include <GCS_MAVLink/GCS.h>
 #include <AP_Camera/AP_Camera.h>
+#include <AP_Camera/AP_Camera_Backend.h>
 #include <AP_Gripper/AP_Gripper.h>
 #include <AP_Parachute/AP_Parachute.h>
 #include <AP_ServoRelayEvents/AP_ServoRelayEvents.h>
@@ -133,12 +134,25 @@ bool AP_Mission::start_command_camera(const AP_Mission::Mission_Command& cmd)
             cmd.content.digicam_control.cmd_id);
         return true;
 
-    case MAV_CMD_DO_SET_CAM_TRIGG_DIST:
-        camera->set_trigger_distance(cmd.content.cam_trigg_dist.meters);
-        if (cmd.content.cam_trigg_dist.trigger == 1) {
-            camera->take_picture();
-        }
-        return true;
+    case MAV_CMD_DO_SET_CAM_TRIGG_DIST: {
+        // define a lambda which can be called on a backend to set
+        // trigger distance
+        const auto trigger = cmd.content.cam_trigg_dist.trigger;
+        const auto dist_m = cmd.content.cam_trigg_dist.meters;
+        auto set_trigg_dist = [
+            // capture variables from current scope
+            trigger,
+            dist_m
+        ](AP_Camera_Backend &backend) {  // backend is passed in
+            backend.set_trigger_distance(dist_m);
+            if (trigger == 1) {
+                backend.take_picture();
+            }
+            return true;
+        };
+        // call the lambda for relevant instances
+        return camera->call_for_mavlink_camera_id(cmd.content.cam_trigg_dist.camera_id, set_trigg_dist);
+    }
 
     case MAV_CMD_SET_CAMERA_ZOOM:
         if (cmd.content.set_camera_zoom.zoom_type == ZOOM_TYPE_CONTINUOUS) {

@@ -12,6 +12,8 @@
 #include "AP_Camera_Params.h"
 #include "AP_Camera_shareddefs.h"
 
+#include <functional>
+
 #define AP_CAMERA_MAX_INSTANCES             2       // maximum number of camera backends
 
 // declare backend classes
@@ -210,6 +212,11 @@ public:
 
     // allow threads to lock against AHRS update
     HAL_Semaphore &get_semaphore() { return _rsem; }
+
+#if HAL_GCS_ENABLED || AP_MISSION_ENABLED
+    // call lambda for each backend indicated by camera_id
+    bool call_for_mavlink_camera_id(uint8_t camera_id, std::function<bool(AP_Camera_Backend &backend)> lambda);
+#endif
 
     // parameter var table
     static const struct AP_Param::GroupInfo var_info[];
