@@ -402,7 +402,10 @@ bool NavEKF3_core::resetHeightDatum(void)
 
     // adjust the height of the EKF origin so that the origin plus baro height before and after the reset is the same
     if (validOrigin) {
-        if (!gpsGoodToAlign) {
+        if (onGround && !is_zero(dal.baro().get_field_elevation())) {
+            // user is setting the field elevation
+            EKF_origin.alt = 100.0f * dal.baro().get_field_elevation();
+        } else if (!gpsGoodToAlign) {
             // if we don't have GPS lock then we shouldn't be doing a
             // resetHeightDatum, but if we do then the best option is
             // to maintain the old error
