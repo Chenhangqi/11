@@ -297,6 +297,7 @@ void AP_Camera::handle_message(mavlink_channel_t chan, const mavlink_message_t &
     }
 }
 
+// call lambda for each backend indicated by camera_id
 bool AP_Camera::call_for_mavlink_camera_id(uint8_t mav_cam_id, std::function<bool(AP_Camera_Backend &backend)> lambda)
 {
     if (mav_cam_id == 0) {
