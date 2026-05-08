@@ -346,6 +346,40 @@ MAV_RESULT AP_Camera::handle_command_DO_SET_CAM_TRIGG_DIST(const mavlink_command
     return MAV_RESULT_FAILED;
 }
 
+MAV_RESULT AP_Camera::handle_command_DO_SET_CAMERA_ZOOM(const mavlink_command_int_t &packet)
+{
+    ZoomType zoom_type;
+    switch (CAMERA_ZOOM_TYPE(packet.param1)) {
+    case ZOOM_TYPE_CONTINUOUS:
+        zoom_type = ZoomType::RATE;
+        break;
+    case ZOOM_TYPE_RANGE:
+        zoom_type = ZoomType::PCT;
+        break;
+    default:
+        // invalid param1
+        return MAV_RESULT_DENIED;
+    }
+    const float zoom_value = packet.param2;
+
+    auto lambda = [
+        // capture variables from current scope
+        zoom_type,
+        zoom_value
+        ](AP_Camera_Backend &backend) {  // backend is passed in
+        if (backend.set_zoom(zoom_type, zoom_value)) {
+            return MAV_RESULT_ACCEPTED;
+        }
+        return MAV_RESULT_FAILED;
+    };
+    // param3 specifies which camera/s to activate the function for
+    if (call_for_mavlink_camera_id(packet.param3, lambda)) {
+        return MAV_RESULT_ACCEPTED;
+    }
+
+    return MAV_RESULT_UNSUPPORTED;
+}
+
 // handle command_long mavlink messages
 MAV_RESULT AP_Camera::handle_command(const mavlink_command_int_t &packet)
 {
@@ -360,15 +394,7 @@ MAV_RESULT AP_Camera::handle_command(const mavlink_command_int_t &packet)
         return handle_command_DO_SET_CAM_TRIGG_DIST(packet);
     }
     case MAV_CMD_SET_CAMERA_ZOOM:
-        if (is_equal(packet.param1, (float)ZOOM_TYPE_CONTINUOUS) &&
-            set_zoom(ZoomType::RATE, packet.param2)) {
-            return MAV_RESULT_ACCEPTED;
-        }
-        if (is_equal(packet.param1, (float)ZOOM_TYPE_RANGE) &&
-            set_zoom(ZoomType::PCT, packet.param2)) {
-            return MAV_RESULT_ACCEPTED;
-        }
-        return MAV_RESULT_UNSUPPORTED;
+        return handle_command_DO_SET_CAMERA_ZOOM(packet);
     case MAV_CMD_SET_CAMERA_FOCUS:
         // accept any of the auto focus types
         switch ((SET_FOCUS_TYPE)packet.param1) {

@@ -154,15 +154,28 @@ bool AP_Mission::start_command_camera(const AP_Mission::Mission_Command& cmd)
         return camera->call_for_mavlink_camera_id(cmd.content.cam_trigg_dist.camera_id, set_trigg_dist);
     }
 
-    case MAV_CMD_SET_CAMERA_ZOOM:
-        if (cmd.content.set_camera_zoom.zoom_type == ZOOM_TYPE_CONTINUOUS) {
-            return camera->set_zoom(ZoomType::RATE, cmd.content.set_camera_zoom.zoom_value);
+    case MAV_CMD_SET_CAMERA_ZOOM: {
+        ZoomType zoom_type;
+        switch ((CAMERA_ZOOM_TYPE)cmd.content.set_camera_zoom.zoom_type) {
+        case ZOOM_TYPE_CONTINUOUS:
+            zoom_type = ZoomType::RATE;
+            break;
+        case ZOOM_TYPE_RANGE:
+            zoom_type = ZoomType::PCT;
+            break;
+        default:
+            // invalid
+            return false;
         }
-        if (cmd.content.set_camera_zoom.zoom_type == ZOOM_TYPE_RANGE) {
-            return camera->set_zoom(ZoomType::PCT, cmd.content.set_camera_zoom.zoom_value);
-        }
-        return false;
-
+        const float zoom_value = cmd.content.set_camera_zoom.zoom_value;
+        auto lambda = [
+            zoom_type,
+            zoom_value
+            ](AP_Camera_Backend &backend) {  // backend is passed in
+            return backend.set_zoom(zoom_type, zoom_value);
+        };
+        return camera->call_for_mavlink_camera_id(cmd.content.cam_trigg_dist.camera_id, lambda);
+    }
     case MAV_CMD_SET_CAMERA_FOCUS:
         // accept any of the auto focus types
         if ((cmd.content.set_camera_focus.focus_type == FOCUS_TYPE_AUTO) ||

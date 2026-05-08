@@ -291,6 +291,7 @@ private:
 # if HAL_GCS_ENABLED
     // handle MAVLink command from GCS to control the camera
     MAV_RESULT handle_command_DO_SET_CAM_TRIGG_DIST(const mavlink_command_int_t &packet);
+    MAV_RESULT handle_command_DO_SET_CAMERA_ZOOM(const mavlink_command_int_t &packet);
 #endif  // HAL_GCS_ENABLED
 
     HAL_Semaphore _rsem;                // semaphore for multi-thread access
