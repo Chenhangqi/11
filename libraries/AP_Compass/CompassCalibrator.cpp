@@ -140,6 +140,9 @@ bool CompassCalibrator::failed() {
     case Status::FAILED:
     case Status::BAD_ORIENTATION:
     case Status::BAD_RADIUS:
+    case Status::BAD_OFFSETS:
+    case Status::BAD_DIAG:
+    case Status::BAD_FITNESS:
         return true;
     case Status::SUCCESS:
     case Status::NOT_STARTED:
@@ -321,6 +324,9 @@ void CompassCalibrator::update_cal_status()
         case Status::FAILED:
         case Status::BAD_ORIENTATION:
         case Status::BAD_RADIUS:
+        case Status::BAD_OFFSETS:
+        case Status::BAD_DIAG:
+        case Status::BAD_FITNESS:
             cal_state.completion_pct = 0.0f;
             break;
     };
@@ -447,14 +453,20 @@ bool CompassCalibrator::set_status(CompassCalibrator::Status status)
 
         case Status::FAILED:
             if (_status == Status::BAD_ORIENTATION ||
-                _status == Status::BAD_RADIUS) {
-                // don't overwrite bad orientation status
+                _status == Status::BAD_RADIUS ||
+                _status == Status::BAD_OFFSETS ||
+                _status == Status::BAD_DIAG ||
+                _status == Status::BAD_FITNESS) {
+                // don't overwrite specific failure status
                 return false;
             }
             FALLTHROUGH;
 
         case Status::BAD_ORIENTATION:
         case Status::BAD_RADIUS:
+        case Status::BAD_OFFSETS:
+        case Status::BAD_DIAG:
+        case Status::BAD_FITNESS:
             if (_status == Status::NOT_STARTED) {
                 return false;
             }
@@ -477,22 +489,35 @@ bool CompassCalibrator::set_status(CompassCalibrator::Status status)
     return false;
 }
 
-bool CompassCalibrator::fit_acceptable() const
+bool CompassCalibrator::fit_acceptable()
 {
-    if (!isnan(_fitness) &&
-        _params.radius > FIELD_RADIUS_MIN && _params.radius < FIELD_RADIUS_MAX &&
-        fabsf(_params.offset.x) < _offset_max &&
-        fabsf(_params.offset.y) < _offset_max &&
-        fabsf(_params.offset.z) < _offset_max &&
-        _params.diag.x > 0.2f && _params.diag.x < 5.0f &&
-        _params.diag.y > 0.2f && _params.diag.y < 5.0f &&
-        _params.diag.z > 0.2f && _params.diag.z < 5.0f &&
-        fabsf(_params.offdiag.x) < 1.0f &&      //absolute of sine/cosine output cannot be greater than 1
-        fabsf(_params.offdiag.y) < 1.0f &&
-        fabsf(_params.offdiag.z) < 1.0f ) {
-            return _fitness <= sq(_tolerance);
-        }
-    return false;
+    if (isnan(_fitness)) {
+        return false;
+    }
+    if (_params.radius <= FIELD_RADIUS_MIN || _params.radius >= FIELD_RADIUS_MAX) {
+        set_status(Status::BAD_RADIUS);
+        return false;
+    }
+    if (fabsf(_params.offset.x) >= _offset_max ||
+        fabsf(_params.offset.y) >= _offset_max ||
+        fabsf(_params.offset.z) >= _offset_max) {
+        set_status(Status::BAD_OFFSETS);
+        return false;
+    }
+    if (_params.diag.x <= 0.2f || _params.diag.x >= 5.0f ||
+        _params.diag.y <= 0.2f || _params.diag.y >= 5.0f ||
+        _params.diag.z <= 0.2f || _params.diag.z >= 5.0f ||
+        fabsf(_params.offdiag.x) >= 1.0f ||
+        fabsf(_params.offdiag.y) >= 1.0f ||
+        fabsf(_params.offdiag.z) >= 1.0f) {
+        set_status(Status::BAD_DIAG);
+        return false;
+    }
+    if (_fitness > sq(_tolerance)) {
+        set_status(Status::BAD_FITNESS);
+        return false;
+    }
+    return true;
 }
 
 void CompassCalibrator::thin_samples()
