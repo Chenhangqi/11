@@ -98,7 +98,7 @@ Unless noted otherwise all connectors are JST GH1.25mm
 | 2 (blk) | GND     | GND       |
 | 3 (red) | BAT+    | 5V to 60V |
 | 4 (red) | BAT+    | 5V to 60V |
-| 5 (blk) | NC      | ---   |
+| 5 (blk) | CRNT    | +3.3V     |
 
 ### USB
 
