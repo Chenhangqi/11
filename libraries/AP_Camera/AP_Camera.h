@@ -12,6 +12,8 @@
 #include "AP_Camera_Params.h"
 #include "AP_Camera_shareddefs.h"
 
+#include <functional>
+
 #define AP_CAMERA_MAX_INSTANCES             2       // maximum number of camera backends
 
 // declare backend classes
@@ -211,6 +213,16 @@ public:
     // allow threads to lock against AHRS update
     HAL_Semaphore &get_semaphore() { return _rsem; }
 
+#if HAL_GCS_ENABLED || AP_MISSION_ENABLED
+    // call lambda for each backend indicated by camera_id.  The
+    // mavlink semantics are that if camera_id is zero then the
+    // operation is to be performed on all backends.  If the value is
+    // between 1 and 6 (inclusive) then the camera is assumed to be
+    // local.  If it is greater than 6 then the value is assumed to be
+    // a mavlink component ID.
+    bool call_for_mavlink_camera_id(uint8_t camera_id, std::function<bool(AP_Camera_Backend &backend)> lambda);
+#endif
+
     // parameter var table
     static const struct AP_Param::GroupInfo var_info[];
 
@@ -275,6 +287,12 @@ private:
     // send camera thermal range message to GCS
     void send_camera_thermal_range(mavlink_channel_t chan);
 #endif
+
+# if HAL_GCS_ENABLED
+    // handle MAVLink command from GCS to control the camera
+    MAV_RESULT handle_command_DO_SET_CAM_TRIGG_DIST(const mavlink_command_int_t &packet);
+    MAV_RESULT handle_command_DO_SET_CAMERA_ZOOM(const mavlink_command_int_t &packet);
+#endif  // HAL_GCS_ENABLED
 
     HAL_Semaphore _rsem;                // semaphore for multi-thread access
     AP_Camera_Backend *primary;         // primary camera backed
