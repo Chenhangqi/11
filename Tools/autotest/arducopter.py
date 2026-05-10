@@ -3351,38 +3351,106 @@ class AutoTestCopter(vehicle_test_suite.TestSuite):
 
     def ModeFlip(self):
         '''Fly Flip Mode'''
+        class WatchForMode(vehicle_test_suite.TestSuite.MessageHook):
+            """Records whether specified mode was ever entered."""
+            def __init__(self, suite: vehicle_test_suite.TestSuite, mode: str):
+                super(WatchForMode, self).__init__(suite)
+                self.desired_mode = suite.get_mode_from_mode_mapping(mode)
+                self.mode_was_observed = False
+
+            def process(self, mav, m):
+                if self.mode_was_observed:
+                    return
+                if m.get_type() == 'HEARTBEAT' and m.custom_mode == self.desired_mode:
+                    self.mode_was_observed = True
+
         self.context_set_message_rate_hz(mavutil.mavlink.MAVLINK_MSG_ID_ATTITUDE, 100)
 
         self.takeoff(20)
 
+        # Specify this starting mode in order to confirm it is reselected after FLIP mode.
         self.change_mode('ALT_HOLD')
 
-        self.progress("Flipping in roll")
-        self.set_rc(1, 1700)
-        self.send_cmd_do_set_mode('FLIP') # don't wait for success
-        self.wait_attitude(despitch=0, desroll=45, tolerance=30)
-        self.wait_attitude(despitch=0, desroll=90, tolerance=30)
+        # Test 1: default flip initialized by RC Aux.
+        self.progress("Flipping in roll (default = roll-right)")
+        flip_mode_watcher = WatchForMode(self, 'FLIP')
+        self.install_message_hook(flip_mode_watcher)
+        neutral_stick = 1500
+        self.set_rc(1, neutral_stick) # forces default flip behavior
+        flip_rc_aux_channel = 9
+        aux_low = 1000
+        aux_high = 2000
+        self.set_rc(flip_rc_aux_channel, aux_low)
+        rc_option_flip_mode = 2 # (source: RC1_OPTION definition)
+        self.set_parameter(f'RC{flip_rc_aux_channel}_OPTION', rc_option_flip_mode)
+        self.set_rc(flip_rc_aux_channel, aux_high)
+        # By the time self.set_rc() finishes, copter is mid-flip.
+        self.wait_attitude(despitch=0, desroll=150, tolerance=30)
+        self.wait_attitude(despitch=0, desroll=-130, tolerance=30)
         self.wait_attitude(despitch=0, desroll=-45, tolerance=30)
         self.progress("Waiting for level")
-        self.set_rc(1, 1500) # can't change quickly enough!
         self.wait_attitude(despitch=0, desroll=0, tolerance=5)
         self.wait_mode('ALT_HOLD')
+        if not flip_mode_watcher.mode_was_observed:
+            raise NotAchievedException("Flip mode did not occur as expected.")
+        self.remove_message_hook(flip_mode_watcher)
         self.progress("Regaining altitude")
         self.wait_altitude(19, 60, relative=True)
 
-        self.progress("Flipping in pitch")
-        self.set_rc(2, 1700)
+        # Test 2: flip in a pilot-directed direction initialized by mode-change to FLIP.
+        self.progress("Flipping in pitch-back")
+        gentle_positive_stick = 1700
+        self.set_rc(2, gentle_positive_stick)
         self.send_cmd_do_set_mode('FLIP') # don't wait for success
         self.wait_attitude(despitch=45, desroll=0, tolerance=30)
         # can't check roll here as it flips from 0 to -180..
         self.wait_attitude(despitch=90, tolerance=30)
         self.wait_attitude(despitch=-45, tolerance=30)
         self.progress("Waiting for level")
-        self.set_rc(2, 1500) # can't change quickly enough!
+        self.set_rc(2, neutral_stick)
         self.wait_attitude(despitch=0, desroll=0, tolerance=5)
         self.wait_mode('ALT_HOLD')
         self.progress("Regaining altitude")
         self.wait_altitude(19, 60, relative=True)
+
+        class RollReachesMagnitude(vehicle_test_suite.TestSuite.MessageHook):
+            """Observes if roll angle ever exceeds specified magnitude."""
+            def __init__(self, suite: vehicle_test_suite.TestSuite, roll_magnitude_deg: float):
+                super(RollReachesMagnitude, self).__init__(suite)
+                self.roll_magnitude = math.radians(roll_magnitude_deg)
+                self.roll_exceeded_magnitude = False
+
+            def process(self, mav, m):
+                if self.roll_exceeded_magnitude:
+                    return
+                if m.get_type() == 'ATTITUDE' and abs(m.roll) > self.roll_magnitude:
+                    self.roll_exceeded_magnitude = True
+
+        # Test 3: abandon the flip
+        self.progress("Start then abandon a default flip (roll-right)")
+        higher_than_usual_roll_mag_deg = 20.0 # Seeing this indicates the copter started an unusual maneuver
+        flip_start_watcher = RollReachesMagnitude(self, higher_than_usual_roll_mag_deg)
+        # Bigger than the flip-mode abandon threshold (45 deg) plus a bit more for 'momentum during recovery'.
+        flip_happened_threshold_deg = 95.0
+        flip_abort_watcher = RollReachesMagnitude(self, flip_happened_threshold_deg)
+        self.install_message_hook(flip_mode_watcher)
+        self.install_message_hook(flip_start_watcher)
+        self.install_message_hook(flip_abort_watcher)
+        self.send_cmd_do_set_mode('FLIP')
+        # Enough delay that the flip physically initiates, but not enough that it passes the no-abandon point.
+        time.sleep(0.04) # (self.delay_sim_time is too slow for this use-case.)
+        self.send_cmd_do_set_mode('ALT_HOLD')
+        self.wait_attitude(despitch=0, desroll=0, tolerance=5)
+        self.wait_mode('ALT_HOLD')
+        if not flip_mode_watcher.mode_was_observed:
+            raise NotAchievedException("Flip mode did not occur as expected.")
+        if not flip_start_watcher.roll_exceeded_magnitude:
+            raise NotAchievedException("Flip mode abandoned too quickly.")
+        if flip_abort_watcher.roll_exceeded_magnitude:
+            raise NotAchievedException("Flip mode did not abandon, so the flip actually happened.")
+        self.remove_message_hook(flip_mode_watcher)
+        self.remove_message_hook(flip_start_watcher)
+        self.remove_message_hook(flip_abort_watcher)
 
         self.do_RTL()
 
