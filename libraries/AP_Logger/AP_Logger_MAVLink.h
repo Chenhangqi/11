@@ -122,16 +122,6 @@ private:
     uint8_t _target_system_id;
     uint8_t _target_component_id;
 
-    // this controls the maximum number of blocks we will push from
-    // the pending and send queues in any call to push_log_blocks.
-    // push_log_blocks is called by periodic_tasks.  Each block is 200
-    // bytes.  In Plane, at 50Hz, a _max_blocks_per_send_blocks of 2
-    // means we will push at most 2*50*200 == 20KB of logs per second
-    // _max_blocks_per_send_blocks has to be high enough to push all
-    // of the logs, but low enough that we don't spend way too much
-    // time packing messages in any one loop
-    const uint8_t _max_blocks_per_send_blocks;
-    
     uint32_t _next_seq_num;
     uint16_t _latest_block_len;
     uint32_t _last_response_time;
