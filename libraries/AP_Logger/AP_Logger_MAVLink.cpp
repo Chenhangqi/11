@@ -26,8 +26,7 @@
 extern const AP_HAL::HAL& hal;
 
 AP_Logger_MAVLink::AP_Logger_MAVLink(AP_Logger &front, LoggerMessageWriter_DFLogStart *writer) :
-    AP_Logger_Backend(front, writer),
-    _max_blocks_per_send_blocks(8)
+    AP_Logger_Backend(front, writer)
 {
     _blockcount = 1024*((uint8_t)_front._params.mav_bufsize) / sizeof(struct dm_block);
     // ::fprintf(stderr, "DM: Using %u blocks\n", _blockcount);
@@ -454,7 +453,7 @@ bool AP_Logger_MAVLink::send_log_blocks_from_queue(dm_block_queue_t &queue)
 {
     uint8_t sent_count = 0;
     while (queue.oldest != nullptr) {
-        if (sent_count++ > _max_blocks_per_send_blocks) {
+        if (sent_count++ > (uint8_t)_front._params.mav_blk_send) {
             return false;
         }
         if (! send_log_block(*queue.oldest)) {

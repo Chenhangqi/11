@@ -46,7 +46,11 @@ extern const AP_HAL::HAL& hal;
 
 #ifndef HAL_LOGGING_MAV_BUFSIZE
 #define HAL_LOGGING_MAV_BUFSIZE  8
-#endif 
+#endif
+
+#ifndef AP_LOGGING_MAV_BLK_SEND_DEFAULT
+#define AP_LOGGING_MAV_BLK_SEND_DEFAULT 8
+#endif
 
 #ifndef HAL_LOGGING_FILE_TIMEOUT
 #define HAL_LOGGING_FILE_TIMEOUT 5
@@ -202,6 +206,16 @@ const AP_Param::GroupInfo AP_Logger::var_info[] = {
     // @User: Advanced
     // @RebootRequired: True
     AP_GROUPINFO("_MAX_FILES", 12, AP_Logger, _params.max_log_files, MAX_LOG_FILES),
+
+#if HAL_LOGGING_MAVLINK_ENABLED
+    // @Param: _MAV_BLK_SEND
+    // @DisplayName: MAVLink logger blocks-per-push limit
+    // @Description: Maximum number of messages the MAVLink logging backend will pack onto the wire in a single scheduler loop. The upper-bound throughput is roughly LOG_MAV_BLK_SEND * scheduler_rate * 200 bytes. Raise this if you see drops with plenty of link bandwidth; leave at the default on radio links where packing too many messages per iteration would cause link congestion. Also see LOG_MAV_RATEMAX parameter.
+    // @Range: 1 64
+    // @Increment: 1
+    // @User: Advanced
+    AP_GROUPINFO("_MAV_BLK_SEND", 13, AP_Logger, _params.mav_blk_send, AP_LOGGING_MAV_BLK_SEND_DEFAULT),
+#endif
 
     AP_GROUPEND
 };

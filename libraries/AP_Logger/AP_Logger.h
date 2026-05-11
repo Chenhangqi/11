@@ -357,6 +357,7 @@ public:
         AP_Enum<LogDisarmed> log_disarmed;
         AP_Int8 log_replay;
         AP_Int8 mav_bufsize; // in kilobytes
+        AP_Int8 mav_blk_send; // max blocks per push_log_blocks() call
         AP_Int16 file_timeout; // in seconds
         AP_Int16 min_MB_free;
         AP_Float file_ratemax;
