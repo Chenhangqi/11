@@ -108,6 +108,11 @@ Unless noted otherwise all connectors are JST GH1.25mm
 RC input is configured on the RCIN pin, at one end of the servo rail,
 marked RCIN in the above diagram. This pin supports all RC protocols.
 
+## SBUS Output
+
+SBUS output is configured on PWM12 output right side,
+It is mainly used to obtain the raw SBUS output signal of the remote control..
+
 ## PWM Output
 
 The Skydroid supports up to 12 PWM outputs . First first 8 outputs
